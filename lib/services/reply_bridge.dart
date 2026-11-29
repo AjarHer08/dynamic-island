@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 class BridgeResult {
   const BridgeResult({required this.connected, this.ok = false, this.error = ''});
@@ -116,6 +117,33 @@ class ReplyBridge {
       _pending.remove(id);
       return const BridgeResult(
           connected: true, error: 'Ekstensi tidak merespons (timeout).');
+    }
+  }
+
+  /// Foto profil chat [chat] dari daftar chat WhatsApp Web (null = tidak ada /
+  /// ekstensi belum tersambung / ekstensi lama tanpa fitur ini).
+  static Future<Uint8List?> fetchAvatar(String chat) async {
+    if (_clients.isEmpty || chat.isEmpty) return null;
+    final id = ++_seq;
+    final c = Completer<Map<String, dynamic>>();
+    _pending[id] = c;
+    final msg = jsonEncode({'id': id, 'type': 'wa-avatar', 'chat': chat});
+    for (final ws in List.of(_clients)) {
+      ws.add(msg);
+    }
+    try {
+      final r = await c.future.timeout(const Duration(seconds: 8));
+      final data = r['data'];
+      if (r['ok'] == true && data is String && data.startsWith('data:')) {
+        final i = data.indexOf(',');
+        if (i > 0) return base64Decode(data.substring(i + 1));
+      }
+      return null;
+    } on TimeoutException {
+      _pending.remove(id);
+      return null;
+    } catch (_) {
+      return null;
     }
   }
 }

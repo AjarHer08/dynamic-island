@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../services/wallpaper_service.dart';
 import '../theme/island_theme.dart';
 
 enum VisualStyle { ios17, macosNotch, materialYou, customGaming }
@@ -31,6 +32,8 @@ class SettingsProvider extends ChangeNotifier {
   bool _lyricsRomaji = true;
   String _lyricsLang = 'auto'; // 'auto' = ikut bahasa aplikasi
   bool _glass = true; // efek liquid glass, bisa dipadukan dengan gaya apa pun
+  String? _wallpaper; // path salinan wallpaper kustom (null = tanpa)
+  double _wallDim = 0.45; // gelap wallpaper 0..0.85
   Timer? _saveTimer;
 
   // Batas slider (dipakai juga oleh UI Settings).
@@ -51,6 +54,8 @@ class SettingsProvider extends ChangeNotifier {
   Color? get customBackground => _customBg;
   bool get replyAutoSend => _replyAutoSend;
   bool get glass => _glass;
+  String? get wallpaperPath => _wallpaper;
+  double get wallpaperDim => _wallDim;
   bool get autoHideIdle => _autoHideIdle;
   int get idleSeconds => _idleSeconds;
   bool get hideOnVideo => _hideOnVideo;
@@ -114,6 +119,9 @@ class SettingsProvider extends ChangeNotifier {
     _rExp = p.getDouble('r_exp');
     _replyAutoSend = p.getBool('reply_autosend') ?? false;
     _glass = p.getBool('glass') ?? true;
+    final wp = p.getString('wallpaper');
+    _wallpaper = (wp != null && File(wp).existsSync()) ? wp : null;
+    _wallDim = (p.getDouble('wallpaper_dim') ?? 0.45).clamp(0.0, 0.85).toDouble();
     _autoHideIdle = p.getBool('auto_hide_idle') ?? true;
     _idleSeconds = (p.getInt('idle_seconds') ?? 20).clamp(5, 300).toInt();
     _hideOnVideo = p.getBool('hide_on_video') ?? true;
@@ -251,6 +259,31 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Pasang wallpaper dari [src] (disalin ke folder konfigurasi).
+  /// Mengembalikan false bila file bukan gambar yang didukung / terlalu besar.
+  Future<bool> setWallpaperFrom(String src) async {
+    final dest = await WallpaperService.importImage(src);
+    if (dest == null) return false;
+    _wallpaper = dest;
+    final p = await SharedPreferences.getInstance();
+    await p.setString('wallpaper', dest);
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> clearWallpaper() async {
+    _wallpaper = null;
+    await WallpaperService.clear();
+    final p = await SharedPreferences.getInstance();
+    await p.remove('wallpaper');
+    notifyListeners();
+  }
+
+  void setWallpaperDim(double v) {
+    _wallDim = v.clamp(0.0, 0.85).toDouble();
+    _changed();
+  }
+
   Future<void> setReplyAutoSend(bool v) async {
     _replyAutoSend = v;
     final p = await SharedPreferences.getInstance();
@@ -314,6 +347,7 @@ class SettingsProvider extends ChangeNotifier {
     await put('sz_eh', _expH);
     await put('r_pill', _rPill);
     await put('r_exp', _rExp);
+    await p.setDouble('wallpaper_dim', _wallDim);
   }
 
   @override

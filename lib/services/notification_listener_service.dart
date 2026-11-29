@@ -10,7 +10,8 @@ class NotificationListenerService {
   StreamSubscription<String>? _sub;
 
   Future<void> start(
-      void Function(String app, String summary, String body) onNotify) async {
+      void Function(String app, String summary, String body, String icon)
+          onNotify) async {
     if (!Platform.isLinux || _proc != null) return;
     try {
       _proc = await Process.start('dbus-monitor', [
@@ -60,7 +61,7 @@ class NotificationListenerService {
       } else if (t.startsWith('array [')) {
         // Urutan argumen: app_name, (uint32 id), app_icon, summary, body, actions...
         if (strings.length >= 4) {
-          onNotify(strings[0], strings[2], strings[3]);
+          onNotify(strings[0], strings[2], strings[3], strings[1]);
         }
         inCall = false;
       }

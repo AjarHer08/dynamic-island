@@ -14,6 +14,7 @@ class LiquidGlassPainter extends CustomPainter {
     required this.tint,
     required this.opacity,
     required this.accent,
+    this.tinted = true,
   });
 
   final double radius;
@@ -22,6 +23,10 @@ class LiquidGlassPainter extends CustomPainter {
 
   /// Warna aksen gaya aktif: dipakai untuk semburat cahaya di tepi.
   final Color accent;
+
+  /// false bila ada wallpaper kustom: tint dasar dilewati supaya gambarnya
+  /// terlihat, kilau dan tepi kaca tetap digambar di atasnya.
+  final bool tinted;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -33,8 +38,13 @@ class LiquidGlassPainter extends CustomPainter {
 
     // 1. Tint dasar. Cukup pekat agar teks jendela di belakang island (mis.
     //    browser) tidak tembus dan mengganggu bacaan.
-    canvas.drawRRect(
-        rr, Paint()..color = tint.withValues(alpha: (0.60 + opacity * 0.36).clamp(0.0, 1.0)));
+    if (tinted) {
+      canvas.drawRRect(
+          rr,
+          Paint()
+            ..color = tint.withValues(
+                alpha: (0.60 + opacity * 0.36).clamp(0.0, 1.0)));
+    }
 
     canvas.save();
     canvas.clipRRect(rr);
@@ -133,7 +143,8 @@ class LiquidGlassPainter extends CustomPainter {
       old.radius != radius ||
       old.tint != tint ||
       old.opacity != opacity ||
-      old.accent != accent;
+      old.accent != accent ||
+      old.tinted != tinted;
 }
 
 /// Dekorasi kartu di dalam panel: kaca bila tema liquid glass, polos bila tidak.

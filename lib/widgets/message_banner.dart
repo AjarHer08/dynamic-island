@@ -11,6 +11,7 @@ import '../services/reply_service.dart';
 import '../theme/island_theme.dart';
 import '../utils/reply_status.dart';
 import '../utils/tr.dart';
+import 'contact_avatar.dart';
 
 /// Notifikasi pesan di island dengan kolom balas langsung (seperti notifikasi
 /// WhatsApp Desktop): ketik, tekan Enter / tombol kirim, selesai.
@@ -104,9 +105,6 @@ class _MessageBannerState extends State<MessageBanner> {
     final t = widget.t;
     final onAccent =
         t.accentColor.computeLuminance() > 0.6 ? Colors.black87 : Colors.white;
-    final initial = n.sender.isEmpty
-        ? '?'
-        : String.fromCharCode(n.sender.runes.first).toUpperCase();
     OutlineInputBorder border(Color c) => OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: c, width: 1));
@@ -124,14 +122,11 @@ class _MessageBannerState extends State<MessageBanner> {
             behavior: HitTestBehavior.opaque,
             onTap: widget.onOpen,
             child: Row(children: [
-              CircleAvatar(
+              ContactAvatar(
+                name: n.sender,
                 radius: 18,
-                backgroundColor: n.kind.color,
-                child: Text(initial,
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600)),
+                color: n.kind.color,
+                fontSize: 15,
               ),
               const SizedBox(width: 10),
               Expanded(

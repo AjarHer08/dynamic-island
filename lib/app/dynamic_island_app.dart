@@ -23,6 +23,9 @@ import '../services/sound_service.dart';
 import '../widgets/live_clock.dart';
 import '../widgets/message_banner.dart';
 import '../widgets/liquid_glass.dart';
+import '../widgets/island_wallpaper.dart';
+import '../widgets/contact_avatar.dart';
+import '../providers/avatar_provider.dart';
 import '../theme/island_theme.dart';
 import '../providers/lyrics_provider.dart';
 import '../widgets/panels/battery_panel.dart';
@@ -129,9 +132,11 @@ class _DynamicIslandAppState extends State<DynamicIslandApp>
       };
       notif.push(sender: caller, body: text, app: app, silent: true);
     };
+    final avatars = context.read<AvatarProvider>();
     ReplyBridge.onEvent = (m) {
       if (m['type'] != 'wa-call') return;
       if (m['state'] == 'incoming') {
+        unawaited(avatars.lookup((m['name'] ?? '').toString()));
         calls.onIncoming(
           caller: (m['name'] ?? '').toString(),
           app: 'WhatsApp',
@@ -209,23 +214,27 @@ class _DynamicIslandAppState extends State<DynamicIslandApp>
     };
 
     // Notifikasi desktop asli (WhatsApp, Telegram, email, dll).
-    _notifService.start((app, summary, body) {
+    _notifService.start((app, summary, body, icon) {
       if (!mounted) return;
       final a = app.toLowerCase();
       if (a.contains('spotify') || a.contains('dynamic')) return;
       if (summary.isEmpty && body.isEmpty) return;
       final clean = body.replaceAll(RegExp(r'<[^>]*>'), '').trim();
       if (CallProvider.looksLikeCall(summary, clean)) {
+        final caller = CallProvider.callerFrom(app, summary, clean);
+        unawaited(avatars.lookup(caller, iconPath: icon));
         calls.onIncoming(
-          caller: CallProvider.callerFrom(app, summary, clean),
+          caller: caller,
           app: app,
           video: CallProvider.looksLikeVideo(summary, clean),
           silent: dnd.enabled,
         );
         return;
       }
+      final sender = summary.isEmpty ? app : summary;
+      unawaited(avatars.lookup(sender, iconPath: icon)); // foto profil
       notif.push(
-        sender: summary.isEmpty ? app : summary,
+        sender: sender,
         body: clean,
         app: app,
         silent: dnd.enabled,
@@ -561,28 +570,37 @@ class _DynamicIslandAppState extends State<DynamicIslandApp>
                   child: _pillView(t, music, notif, s.vizMode),
                 );
 
+          final wp = s.wallpaperPath;
+
           if (t.glass) {
+            final glass = CustomPaint(
+              foregroundPainter: t.hud
+                  ? HudFramePainter(
+                      color: t.accentColor,
+                      visible: (_sizeAnim.value - 0.6) / 0.4)
+                  : null,
+              painter: LiquidGlassPainter(
+                radius: r,
+                tint: Color.lerp(
+                    t.pillColor, t.expandedColor, _sizeAnim.value)!,
+                opacity: s.opacity,
+                accent: t.accentColor,
+                tinted: wp == null,
+              ),
+              child: content,
+            );
             return Center(
               child: SizedBox(
                 width: w,
                 height: h,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(r),
-                  child: CustomPaint(
-                    foregroundPainter: t.hud
-                        ? HudFramePainter(
-                            color: t.accentColor,
-                            visible: (_sizeAnim.value - 0.6) / 0.4)
-                        : null,
-                    painter: LiquidGlassPainter(
-                      radius: r,
-                      tint: Color.lerp(
-                          t.pillColor, t.expandedColor, _sizeAnim.value)!,
-                      opacity: s.opacity,
-                      accent: t.accentColor,
-                    ),
-                    child: content,
-                  ),
+                  child: wp == null
+                      ? glass
+                      : Stack(fit: StackFit.expand, children: [
+                          IslandWallpaper(path: wp, dim: s.wallpaperDim),
+                          glass,
+                        ]),
                 ),
               ),
             );
@@ -601,13 +619,20 @@ class _DynamicIslandAppState extends State<DynamicIslandApp>
                     color: t.accentColor.withValues(alpha: 0.35), width: 1),
               ),
               clipBehavior: Clip.antiAlias,
-              child: t.hud
-                  ? CustomPaint(
-                      foregroundPainter: HudFramePainter(
-                          color: t.accentColor,
-                          visible: (_sizeAnim.value - 0.6) / 0.4),
-                      child: content)
-                  : content,
+              child: () {
+                final body = t.hud
+                    ? CustomPaint(
+                        foregroundPainter: HudFramePainter(
+                            color: t.accentColor,
+                            visible: (_sizeAnim.value - 0.6) / 0.4),
+                        child: content)
+                    : content;
+                if (wp == null) return body;
+                return Stack(fit: StackFit.expand, children: [
+                  IslandWallpaper(path: wp, dim: s.wallpaperDim),
+                  body,
+                ]);
+              }(),
             ),
           );
         },
@@ -778,7 +803,9 @@ class _DynamicIslandAppState extends State<DynamicIslandApp>
         ),
         Expanded(
           child: Container(
-            color: t.glass ? Colors.transparent : t.expandedColor,
+            color: (t.glass || context.read<SettingsProvider>().wallpaperPath != null)
+                ? Colors.transparent
+                : t.expandedColor,
             child: ScrollConfiguration(
               behavior: const _DragScrollBehavior(),
               child: PageView.builder(
@@ -868,8 +895,6 @@ class _DynamicIslandAppState extends State<DynamicIslandApp>
         ? (id ? 'Panggilan video' : 'Video call')
         : (id ? 'Panggilan suara' : 'Voice call');
     final sub = ringing ? '$kind  ·  ${c.app}' : _callNote(cp.note);
-    final initial =
-        c.caller.isEmpty ? '?' : String.fromCharCode(c.caller.runes.first).toUpperCase();
     final isWa = c.app.toLowerCase().contains('whatsapp');
     const red = Color(0xFFFF453A), green = Color(0xFF30D158);
 
@@ -903,12 +928,11 @@ class _DynamicIslandAppState extends State<DynamicIslandApp>
     final row = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14),
       child: Row(children: [
-        CircleAvatar(
+        ContactAvatar(
+          name: c.caller,
           radius: 20,
-          backgroundColor: isWa ? const Color(0xFF25D366) : t.chipFill,
-          child: Text(initial,
-              style: const TextStyle(
-                  color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600)),
+          color: isWa ? const Color(0xFF25D366) : t.chipFill,
+          fontSize: 17,
         ),
         const SizedBox(width: 12),
         Expanded(

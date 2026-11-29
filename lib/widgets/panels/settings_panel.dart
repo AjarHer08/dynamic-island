@@ -1,11 +1,15 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:window_manager/window_manager.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../providers/settings_provider.dart';
 import '../../theme/island_theme.dart';
 import '../../utils/tr.dart';
 import '../../services/update_service.dart';
+import '../../services/wallpaper_service.dart';
 
 class SettingsPanel extends StatefulWidget {
   const SettingsPanel({super.key});
@@ -28,6 +32,109 @@ class _SettingsPanelState extends State<SettingsPanel> {
 
   /// Editor warna kustom yang sedang terbuka (inline, bukan dialog).
   _ColorTarget? _editing;
+
+  bool _picking = false;
+  String? _wallMsg;
+
+  Future<void> _pickWallpaper(SettingsProvider s) async {
+    if (_picking) return;
+    setState(() {
+      _picking = true;
+      _wallMsg = null;
+    });
+    // Island selalu di atas; turunkan sementara supaya dialog tidak tertutup.
+    try {
+      await windowManager.setAlwaysOnTop(false);
+    } catch (_) {}
+    final r = await WallpaperService.pickImage();
+    try {
+      await windowManager.setAlwaysOnTop(true);
+    } catch (_) {}
+    String? msg;
+    if (r.path != null) {
+      final ok = await s.setWallpaperFrom(r.path!);
+      if (!ok) {
+        msg = tr(context, 'Gagal: pilih gambar PNG/JPG/WEBP/GIF/BMP maks. 25 MB.',
+            'Failed: pick a PNG/JPG/WEBP/GIF/BMP image up to 25 MB.');
+      }
+    } else if (r.unavailable) {
+      msg = Platform.isWindows
+          ? tr(context, 'Dialog file tidak bisa dibuka (PowerShell).',
+              'Could not open the file dialog (PowerShell).')
+          : tr(context, 'zenity/kdialog tidak ditemukan. Pasang: sudo apt install zenity',
+              'zenity/kdialog not found. Install: sudo apt install zenity');
+    }
+    if (!mounted) return;
+    setState(() {
+      _picking = false;
+      _wallMsg = msg;
+    });
+  }
+
+  Widget _wallpaperSection(SettingsProvider s, IslandTheme t) {
+    final path = s.wallpaperPath;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _label(tr(context, 'Wallpaper Kustom', 'Custom Wallpaper'), t),
+      const SizedBox(height: 6),
+      Row(children: [
+        if (path != null)
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.file(File(path),
+                  width: 64,
+                  height: 38,
+                  fit: BoxFit.cover,
+                  cacheWidth: 160,
+                  errorBuilder: (_, __, ___) =>
+                      const SizedBox(width: 64, height: 38)),
+            ),
+          ),
+        Expanded(
+          child: Wrap(spacing: 6, runSpacing: 6, children: [
+            _chip(
+                _picking
+                    ? tr(context, 'Membuka...', 'Opening...')
+                    : (path == null
+                        ? tr(context, 'Pilih gambar', 'Choose image')
+                        : tr(context, 'Ganti gambar', 'Change image')),
+                false,
+                () => _pickWallpaper(s),
+                t),
+            if (path != null)
+              _chip(tr(context, 'Hapus', 'Remove'), false, s.clearWallpaper, t),
+          ]),
+        ),
+      ]),
+      if (_wallMsg != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(_wallMsg!,
+              style: t.subtitleStyle
+                  .copyWith(fontSize: 10, color: Colors.orangeAccent)),
+        ),
+      if (path != null) ...[
+        const SizedBox(height: 2),
+        Text(
+            tr(context, 'Gelapkan wallpaper  ${(s.wallpaperDim * 100).round()}%',
+                'Wallpaper dimming  ${(s.wallpaperDim * 100).round()}%'),
+            style: t.subtitleStyle.copyWith(fontSize: 10)),
+        SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+              trackHeight: 3,
+              activeTrackColor: t.accentColor,
+              thumbColor: t.accentColor),
+          child: Slider(
+            value: s.wallpaperDim.clamp(0.0, 0.85).toDouble(),
+            min: 0,
+            max: 0.85,
+            onChanged: s.setWallpaperDim,
+          ),
+        ),
+      ],
+    ]);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -86,7 +193,9 @@ class _SettingsPanelState extends State<SettingsPanel> {
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
             ]),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
+            _wallpaperSection(s, t),
+            const SizedBox(height: 10),
             _switchRow(
                 tr(context, 'Sembunyi otomatis saat tidak dipakai',
                     'Auto-hide when idle'),

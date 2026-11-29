@@ -7,6 +7,7 @@ import '../../providers/notification_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/reply_service.dart';
 import '../../theme/island_theme.dart';
+import '../contact_avatar.dart';
 import '../liquid_glass.dart';
 import '../../utils/tr.dart';
 import '../../utils/reply_status.dart';
@@ -234,8 +235,6 @@ class _NotificationPanelState extends State<NotificationPanel> {
                     itemBuilder: (_, i) {
                       final n = notif.queue[i];
                       final isMsg = n.kind == NotifKind.message;
-                      final initial =
-                          n.sender.isEmpty ? '?' : n.sender[0].toUpperCase();
                       return Container(
                         padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
                         decoration: cardDecoration(t, radius: 18),
@@ -245,18 +244,18 @@ class _NotificationPanelState extends State<NotificationPanel> {
                             Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  CircleAvatar(
-                                    radius: 22,
-                                    backgroundColor: n.kind.color,
-                                    child: isMsg
-                                        ? Text(initial,
-                                            style: const TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 18,
-                                                fontWeight: FontWeight.w500))
-                                        : Icon(n.kind.icon,
-                                            size: 20, color: Colors.white),
-                                  ),
+                                  isMsg
+                                      ? ContactAvatar(
+                                          name: n.sender,
+                                          radius: 22,
+                                          color: n.kind.color,
+                                          fontSize: 18)
+                                      : CircleAvatar(
+                                          radius: 22,
+                                          backgroundColor: n.kind.color,
+                                          child: Icon(n.kind.icon,
+                                              size: 20, color: Colors.white),
+                                        ),
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(

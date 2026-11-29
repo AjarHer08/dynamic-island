@@ -250,8 +250,62 @@ function handleCallAction(action) {
   return { ok: true };
 }
 
+// ---------------------------------------------------------------------
+// Foto profil: ambil gambar avatar chat dari daftar chat, kirim sebagai data URL.
+// ---------------------------------------------------------------------
+function blobToDataUrl(b) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = () => rej(r.error);
+    r.readAsDataURL(b);
+  });
+}
+
+async function imgToDataUrl(img) {
+  // 1. Ambil byte aslinya (WA Web memakai blob: di halaman yang sama).
+  try {
+    const r = await fetch(img.src);
+    const b = await r.blob();
+    if (b.size > 0 && b.size < 500000) return await blobToDataUrl(b);
+  } catch (_) {}
+  // 2. Cadangan: gambar ulang ke canvas (gagal bila gambar lintas-origin).
+  try {
+    if (!img.complete || !img.naturalWidth) return null;
+    const w = Math.min(128, img.naturalWidth);
+    const h = Math.max(1, Math.round((w * img.naturalHeight) / img.naturalWidth));
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    c.getContext('2d').drawImage(img, 0, 0, w, h);
+    return c.toDataURL('image/jpeg', 0.85);
+  } catch (_) {
+    return null;
+  }
+}
+
+async function handleAvatar({ chat }) {
+  if (!document.querySelector('#pane-side')) {
+    return { ok: false, error: 'WhatsApp Web belum siap.' };
+  }
+  // Chat baru saja mengirim pesan, jadi biasanya ada di atas daftar. Beri waktu
+  // sebentar bila daftar belum menampilkannya.
+  const row = await waitFor(() => chatInList(chat), 2500);
+  if (!row) return { ok: false, error: 'Chat tidak terlihat di daftar.' };
+  const scope =
+    row.closest('[role="listitem"], [role="row"], [role="gridcell"]') || row;
+  let img = null;
+  for (const i of scope.querySelectorAll('img')) {
+    if (i.src && (i.naturalWidth || 0) >= 24) { img = i; break; }
+  }
+  if (!img) return { ok: false, error: 'Kontak tanpa foto profil.' };
+  const data = await imgToDataUrl(img);
+  return data ? { ok: true, data } : { ok: false, error: 'Foto tidak terbaca.' };
+}
+
 browser.runtime.onMessage.addListener((msg) => {
   if (!msg) return;
+  if (msg.type === 'avatar') return handleAvatar(msg);
   if (msg.type === 'send') return handleSend(msg);
   if (msg.type === 'call-action') return Promise.resolve(handleCallAction(msg.action));
 });
