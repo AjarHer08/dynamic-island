@@ -598,7 +598,8 @@ class _DynamicIslandAppState extends State<DynamicIslandApp>
                   child: wp == null
                       ? glass
                       : Stack(fit: StackFit.expand, children: [
-                          IslandWallpaper(path: wp, dim: s.wallpaperDim),
+                          IslandWallpaper(
+                              path: wp, dim: s.wallpaperDim, opacity: s.opacity),
                           glass,
                         ]),
                 ),
@@ -611,7 +612,8 @@ class _DynamicIslandAppState extends State<DynamicIslandApp>
               width: w,
               height: h,
               decoration: BoxDecoration(
-                color: t.pillColor.withValues(alpha: s.opacity),
+                color: Color.lerp(t.pillColor, t.expandedColor, _sizeAnim.value)!
+                    .withValues(alpha: s.opacity),
                 // Tanpa boxShadow: window sama besar dengan island, jadi bayangan
                 // terpotong jadi kotak hitam di sekeliling pill.
                 borderRadius: BorderRadius.circular(r),
@@ -629,7 +631,8 @@ class _DynamicIslandAppState extends State<DynamicIslandApp>
                     : content;
                 if (wp == null) return body;
                 return Stack(fit: StackFit.expand, children: [
-                  IslandWallpaper(path: wp, dim: s.wallpaperDim),
+                  IslandWallpaper(
+                              path: wp, dim: s.wallpaperDim, opacity: s.opacity),
                   body,
                 ]);
               }(),
@@ -803,9 +806,9 @@ class _DynamicIslandAppState extends State<DynamicIslandApp>
         ),
         Expanded(
           child: Container(
-            color: (t.glass || context.read<SettingsProvider>().wallpaperPath != null)
-                ? Colors.transparent
-                : t.expandedColor,
+            // Selalu bening: warna dasar digambar island sesuai pengaturan
+            // Transparansi (di bawah, bukan di sini).
+            color: Colors.transparent,
             child: ScrollConfiguration(
               behavior: const _DragScrollBehavior(),
               child: PageView.builder(

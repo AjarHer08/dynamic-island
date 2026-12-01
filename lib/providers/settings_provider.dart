@@ -107,7 +107,7 @@ class SettingsProvider extends ChangeNotifier {
     _style = VisualStyle.values[_idx(p.getInt('visual_style'), VisualStyle.values.length, 1)];
     _pos = IslandPosition.values[_idx(p.getInt('island_position'), IslandPosition.values.length, 0)];
     _viz = VisualizerMode.values[_idx(p.getInt('viz_mode'), VisualizerMode.values.length, 0)];
-    _opacity = p.getDouble('opacity') ?? 0.92;
+    _opacity = (p.getDouble('opacity') ?? 0.92).clamp(0.15, 1.0).toDouble();
     final ca = p.getInt('c_accent'), cb = p.getInt('c_bg');
     _customAccent = ca == null ? null : Color(ca);
     _customBg = cb == null ? null : Color(cb);
@@ -197,7 +197,7 @@ class SettingsProvider extends ChangeNotifier {
   }
 
   Future<void> setOpacity(double o) async {
-    _opacity = o.clamp(0.5, 1.0);
+    _opacity = o.clamp(0.15, 1.0).toDouble();
     final p = await SharedPreferences.getInstance();
     await p.setDouble('opacity', _opacity);
     notifyListeners();

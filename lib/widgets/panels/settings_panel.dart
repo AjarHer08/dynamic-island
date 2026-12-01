@@ -349,15 +349,27 @@ class _SettingsPanelState extends State<SettingsPanel> {
             ),
             const SizedBox(height: 14),
 
-            _label('${l10n.opacity}  ${(s.opacity * 100).toInt()}%', t),
+            _label(
+                '${tr(context, 'Transparansi', 'Transparency')}  ${((1 - s.opacity) * 100).round()}%',
+                t),
             Slider(
-              value: s.opacity,
-              min: 0.5,
-              max: 1.0,
-              divisions: 10,
+              value: (1 - s.opacity).clamp(0.0, 0.85).toDouble(),
+              min: 0,
+              max: 0.85,
+              divisions: 17,
               activeColor: t.accentColor,
-              onChanged: s.setOpacity,
+              onChanged: (v) => s.setOpacity(1 - v),
             ),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final e in {
+                tr(context, 'Pekat', 'Solid'): 1.0,
+                tr(context, 'Bawaan', 'Default'): 0.92,
+                tr(context, 'Sedang', 'Medium'): 0.7,
+                tr(context, 'Bening', 'Clear'): 0.4,
+              }.entries)
+                _chip(e.key, (s.opacity - e.value).abs() < 0.02,
+                    () => s.setOpacity(e.value), t),
+            ]),
             const SizedBox(height: 8),
 
             // ---- Ukuran & sudut ----

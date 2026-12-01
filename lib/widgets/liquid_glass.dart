@@ -37,13 +37,13 @@ class LiquidGlassPainter extends CustomPainter {
     const clear = Color(0x00FFFFFF);
 
     // 1. Tint dasar. Cukup pekat agar teks jendela di belakang island (mis.
-    //    browser) tidak tembus dan mengganggu bacaan.
+    //    browser) tidak tembus dan mengganggu bacaan. Kepekatannya mengikuti
+    //    pengaturan Transparansi (opacity 1.0 = pekat, 0.15 = sangat bening).
     if (tinted) {
       canvas.drawRRect(
           rr,
           Paint()
-            ..color = tint.withValues(
-                alpha: (0.60 + opacity * 0.36).clamp(0.0, 1.0)));
+            ..color = tint.withValues(alpha: opacity.clamp(0.0, 1.0)));
     }
 
     canvas.save();
